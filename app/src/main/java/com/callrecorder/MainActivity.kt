@@ -82,6 +82,9 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         wireListeners()
         requestPermissionsIfNeeded()
+        if (intent?.getBooleanExtra(EXTRA_CHECK_UPDATES, false) == true) {
+            checkForUpdates()
+        }
     }
 
     override fun onResume() {
@@ -691,6 +694,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PERMISSION_REQUEST_CODE = 1001
+        const val EXTRA_CHECK_UPDATES = "check_updates"
         private const val MENU_TOGGLE = 1
         private const val MENU_SHIZUKU = 2
         private const val MENU_TEST = 6

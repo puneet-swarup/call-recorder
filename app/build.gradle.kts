@@ -21,8 +21,8 @@ android {
         applicationId = "com.callrecorder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.10.0"
+        versionCode = 17
+        versionName = "1.11.0"
     }
 
     signingConfigs {
@@ -129,6 +129,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation(project(":shizuku-recorder"))
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
