@@ -44,6 +44,9 @@ class MainActivity : AppCompatActivity() {
     private var player: MediaPlayer? = null
     private var rendered: List<Item> = emptyList()
     private val playButtons = HashMap<String, Button>()
+    private var scanMediaCount = -1
+    private var scanFolderState = "not chosen"
+    private var scanMediaPermission = false
     private var playingKey: String? = null
 
     private var testRecorder: MediaRecorderAudioRecorder? = null
@@ -211,23 +214,39 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         storageText.text = freeSpaceText()
         invalidateOptionsMenu()
-        buildList(collectLocal())
+        scanMediaPermission = hasExternalAudioPermission()
+        val local = collectLocal()
+        buildList(local)
         ioExecutor.execute {
             val found = mutableListOf<Item>()
-            try {
-                found.addAll(collectFromChosenFolder())
-            } catch (_: Throwable) {
+            val folder = try {
+                collectFromChosenFolder()
+            } catch (e: Throwable) {
+                scanFolderState = "error: " + (e.message ?: e.javaClass.simpleName)
+                emptyList()
             }
-            try {
-                found.addAll(collectExternal())
-            } catch (_: Throwable) {
+            if (settings.load().storageFolderUri == null) {
+                scanFolderState = "not chosen"
+            } else if (folder.isEmpty() && !scanFolderState.startsWith("error")) {
+                scanFolderState = "0 audio files (permission may have been lost)"
+            } else if (folder.isNotEmpty()) {
+                scanFolderState = folder.size.toString() + " files"
             }
+            found.addAll(folder)
+            val media = try {
+                collectExternal()
+            } catch (e: Throwable) {
+                scanMediaCount = -1
+                emptyList()
+            }
+            scanMediaCount = media.size
+            found.addAll(media)
             val seen = HashSet<String>()
             val unique = found.filter { seen.add(it.key) }
-            if (unique.isEmpty()) return@execute
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                buildList(collectLocal() + unique)
+                buildList(local + unique)
+                updateEmptyMessage()
             }
         }
     }
@@ -238,6 +257,7 @@ class MainActivity : AppCompatActivity() {
         playButtons.clear()
         recordingsContainer.removeAllViews()
         emptyState.visibility = if (capped.isEmpty()) View.VISIBLE else View.GONE
+        if (capped.isEmpty()) updateEmptyMessage()
         capped.forEach { item ->
             // One bad row must not take the whole screen down with it.
             try {
@@ -246,6 +266,16 @@ class MainActivity : AppCompatActivity() {
                 android.util.Log.w("MainActivity", "could not render " + item.name, e)
             }
         }
+    }
+
+    /** Says why nothing is listed instead of leaving a blank screen. */
+    private fun updateEmptyMessage() {
+        val media = if (scanMediaCount < 0) "error" else scanMediaCount.toString()
+        val permission = if (scanMediaPermission) "granted" else "DENIED"
+        recordingsEmpty.text = getString(R.string.recordings_empty) +
+            "\n\nMedia index: " + media + " (permission " + permission + ")" +
+            "\nFolder: " + scanFolderState +
+            "\nPrivate: " + collectLocal().size
     }
 
     private fun buildRow(item: Item): View {
