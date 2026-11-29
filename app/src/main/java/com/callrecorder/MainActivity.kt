@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     private var player: MediaPlayer? = null
     private var rendered: List<Item> = emptyList()
+    private val playButtons = HashMap<String, Button>()
     private var playingKey: String? = null
 
     private var testRecorder: MediaRecorderAudioRecorder? = null
@@ -234,6 +235,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildList(items: List<Item>) {
         val capped = items.take(150)
         rendered = capped
+        playButtons.clear()
         recordingsContainer.removeAllViews()
         emptyState.visibility = if (capped.isEmpty()) View.VISIBLE else View.GONE
         capped.forEach { item ->
@@ -424,24 +426,46 @@ class MainActivity : AppCompatActivity() {
     private fun togglePlay(item: Item) {
         if (playingKey == item.key) {
             releasePlayer()
-            buildList(currentItems())
+            refreshPlayIcons()
             return
         }
         releasePlayer()
+        val player = MediaPlayer()
+        this.player = player
         try {
-            player = MediaPlayer().apply {
-                if (item.file != null) setDataSource(item.file.absolutePath)
-                else setDataSource(this@MainActivity, item.uri!!)
-                prepare()
-                start()
-                setOnCompletionListener { releasePlayer(); buildList(currentItems()) }
+            if (item.file != null) {
+                player.setDataSource(item.file.absolutePath)
+            } else {
+                player.setDataSource(this, item.uri!!)
             }
-            playingKey = item.key
-        } catch (_: Exception) {
-            toast(getString(R.string.playback_error))
+            player.setOnPreparedListener {
+                it.start()
+                playingKey = item.key
+                refreshPlayIcons()
+            }
+            player.setOnCompletionListener {
+                releasePlayer()
+                refreshPlayIcons()
+            }
+            player.setOnErrorListener { _, what, extra ->
+                releasePlayer()
+                refreshPlayIcons()
+                toast(getString(R.string.playback_error) + " (" + what + "/" + extra + ")")
+                true
+            }
+            player.prepareAsync()
+        } catch (e: Exception) {
             releasePlayer()
+            refreshPlayIcons()
+            toast(getString(R.string.playback_error) + ": " + (e.message ?: e.javaClass.simpleName))
         }
-        buildList(currentItems())
+    }
+
+    /** Updates the arrows in place; never rebuilds the list, which used to blank it. */
+    private fun refreshPlayIcons() {
+        playButtons.forEach { (key, button) ->
+            button.text = if (playingKey == key) "\u25A0" else "\u25B6"
+        }
     }
 
     private fun currentItems(): List<Item> = rendered
