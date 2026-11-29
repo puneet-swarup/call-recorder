@@ -54,16 +54,31 @@
                     android:orientation="vertical" />
             </ScrollView>
 
-            <TextView
-                android:id="@+id/recordingsEmpty"
+            <LinearLayout
+                android:id="@+id/emptyState"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:orientation="vertical"
                 android:gravity="center"
-                android:padding="24dp"
-                android:text="@string/recordings_empty"
-                android:textColor="#757575"
-                android:textSize="15sp" />
+                android:padding="24dp">
+
+                <TextView
+                    android:id="@+id/recordingsEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/recordings_empty"
+                    android:textColor="#757575"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/btnChooseFolderHome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/storage_choose" />
+            </LinearLayout>
         </FrameLayout>
     </LinearLayout>
 

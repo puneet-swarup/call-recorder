@@ -38,6 +38,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fabRecord: com.google.android.material.floatingactionbutton.FloatingActionButton
     private lateinit var recordingsContainer: LinearLayout
     private lateinit var recordingsEmpty: TextView
+    private lateinit var emptyState: View
+    private lateinit var btnChooseFolderHome: Button
 
     private var player: MediaPlayer? = null
     private var playingKey: String? = null
@@ -55,6 +57,23 @@ class MainActivity : AppCompatActivity() {
         val file: File?,
         val uri: Uri?,
     )
+
+    private val folderPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            settings.save(settings.load().copy(storageFolderUri = uri.toString()))
+            toast(getString(R.string.storage_choose))
+        } catch (e: Exception) {
+            toast(getString(R.string.playback_error))
+        }
+        refresh()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,19 +103,23 @@ class MainActivity : AppCompatActivity() {
         fabRecord = findViewById(R.id.fabRecord)
         recordingsContainer = findViewById(R.id.recordingsContainer)
         recordingsEmpty = findViewById(R.id.recordingsEmpty)
+        emptyState = findViewById(R.id.emptyState)
+        btnChooseFolderHome = findViewById(R.id.btnChooseFolderHome)
         setSupportActionBar(toolbar)
     }
 
     private fun wireListeners() {
         fabRecord.setOnClickListener { onToggleClicked() }
+        btnChooseFolderHome.setOnClickListener { folderPicker.launch(null) }
     }
 
     override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
         menu.add(0, MENU_TOGGLE, 0, R.string.btn_start)
-        menu.add(0, MENU_TEST, 1, R.string.menu_test)
-        menu.add(0, MENU_SHARE, 2, R.string.menu_share_all)
-        menu.add(0, MENU_UPDATE, 3, R.string.menu_check_updates)
-        menu.add(0, MENU_SETTINGS, 4, R.string.menu_settings)
+        menu.add(0, MENU_SHIZUKU, 1, R.string.menu_shizuku)
+        menu.add(0, MENU_TEST, 2, R.string.menu_test)
+        menu.add(0, MENU_SHARE, 3, R.string.menu_share_all)
+        menu.add(0, MENU_UPDATE, 4, R.string.menu_check_updates)
+        menu.add(0, MENU_SETTINGS, 5, R.string.menu_settings)
         return true
     }
 
@@ -109,6 +132,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean = when (item.itemId) {
         MENU_TOGGLE -> { onToggleClicked(); true }
+        MENU_SHIZUKU -> {
+            val now = !settings.isShizukuEnabled()
+            settings.setShizukuEnabled(now)
+            val message = when {
+                !now -> getString(R.string.shizuku_off)
+                com.callrecorder.shizuku.ShizukuRecorder(this).let { it.isSupported && it.hasPermission } ->
+                    getString(R.string.shizuku_ready)
+                else -> getString(R.string.shizuku_unavailable)
+            }
+            showStatus(message)
+            true
+        }
         MENU_TEST -> {
             if (testRecorder == null) startTestRecording() else stopTestRecording()
             true
@@ -185,7 +220,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildList(items: List<Item>) {
         recordingsContainer.removeAllViews()
-        recordingsEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        emptyState.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         items.forEach { item -> recordingsContainer.addView(buildRow(item)) }
     }
 
@@ -269,7 +304,12 @@ class MainActivity : AppCompatActivity() {
         val permitted = contentResolver.persistedUriPermissions.any {
             it.uri == uri && it.isReadPermission
         }
-        if (!permitted) return emptyList()
+        if (!permitted) {
+            // The permission dies with the app's data, so after a reinstall this
+            // folder is dead weight: clear it and let the user pick again.
+            settings.save(settings.load().copy(storageFolderUri = null))
+            return emptyList()
+        }
         return com.callrecorder.storage.SafStore.listAudio(this, uri)
             .take(100)
             .mapNotNull { doc ->
@@ -305,7 +345,6 @@ class MainActivity : AppCompatActivity() {
                 while (cursor.moveToNext() && count < 100) {
                     val id = cursor.getLong(idCol)
                     val name = cursor.getString(nameCol) ?: continue
-                    if (!looksLikeRecording(name)) continue
                     val size = cursor.getLong(sizeCol)
                     val modified = cursor.getLong(dateCol) * 1000
                     val uri = android.content.ContentUris.withAppendedId(collection, id)
@@ -653,7 +692,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PERMISSION_REQUEST_CODE = 1001
         private const val MENU_TOGGLE = 1
-        private const val MENU_TEST = 2
+        private const val MENU_SHIZUKU = 2
+        private const val MENU_TEST = 6
         private const val MENU_SHARE = 3
         private const val MENU_UPDATE = 4
         private const val MENU_SETTINGS = 5
