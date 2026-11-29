@@ -12,6 +12,7 @@ class CallRecorderApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLogger.install(this)
         try {
             val request = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).build()
             WorkManager.getInstance(this).enqueueUniquePeriodicWork(

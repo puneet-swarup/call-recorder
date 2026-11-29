@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnChooseFolderHome: Button
 
     private var player: MediaPlayer? = null
+    private var rendered: List<Item> = emptyList()
     private var playingKey: String? = null
 
     private var testRecorder: MediaRecorderAudioRecorder? = null
@@ -85,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(EXTRA_CHECK_UPDATES, false) == true) {
             checkForUpdates()
         }
+        showLastCrashIfAny()
     }
 
     override fun onResume() {
@@ -222,9 +224,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildList(items: List<Item>) {
+        val capped = items.take(150)
+        rendered = capped
         recordingsContainer.removeAllViews()
-        emptyState.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        items.forEach { item -> recordingsContainer.addView(buildRow(item)) }
+        emptyState.visibility = if (capped.isEmpty()) View.VISIBLE else View.GONE
+        capped.forEach { item ->
+            // One bad row must not take the whole screen down with it.
+            try {
+                recordingsContainer.addView(buildRow(item))
+            } catch (e: Throwable) {
+                android.util.Log.w("MainActivity", "could not render " + item.name, e)
+            }
+        }
     }
 
     private fun buildRow(item: Item): View {
@@ -425,7 +436,7 @@ class MainActivity : AppCompatActivity() {
         buildList(currentItems())
     }
 
-    private fun currentItems(): List<Item> = collectLocal()
+    private fun currentItems(): List<Item> = rendered
 
     private fun releasePlayer() {
         try {
@@ -492,6 +503,28 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** A black screen is usually a crash; show what it was instead of guessing. */
+    private fun showLastCrashIfAny() {
+        val trace = CrashLogger.read(this) ?: return
+        val view = TextView(this).apply {
+            text = trace
+            textSize = 11f
+            setPadding(24, 16, 24, 16)
+            setTextIsSelectable(true)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(view) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.crash_title)
+            .setView(scroll)
+            .setPositiveButton(R.string.crash_copy) { _, _ ->
+                val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("crash", trace))
+                CrashLogger.clear(this)
+            }
+            .setNegativeButton(R.string.crash_dismiss) { _, _ -> CrashLogger.clear(this) }
+            .show()
     }
 
     private fun showStatus(message: String) {
