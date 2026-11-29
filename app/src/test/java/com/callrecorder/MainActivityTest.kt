@@ -1,5 +1,9 @@
 package com.callrecorder
 
+import android.view.View
+import android.widget.LinearLayout
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +29,19 @@ class MainActivityTest {
         assertNotNull("recordings list missing", activity.findViewById(R.id.recordingsContainer))
         assertNotNull("empty state missing", activity.findViewById(R.id.recordingsEmpty))
         assertNotNull("record button missing", activity.findViewById(R.id.fabRecord))
+    }
+
+    @Test
+    fun listsRecordingsAlreadyOnDisk() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dir = java.io.File(context.filesDir, "recordings").apply { mkdirs() }
+        dir.resolve("2026-01-01_10-00-00_IN_9999999999.wav").writeBytes(ByteArray(4096))
+        dir.resolve("2026-01-02_11-30-00_OUT_9999999999.wav").writeBytes(ByteArray(2048))
+
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val container = activity.findViewById<LinearLayout>(R.id.recordingsContainer)
+        assertEquals("both recordings should be listed", 2, container.childCount)
+        assertEquals("empty state should be hidden", View.GONE, activity.findViewById<View>(R.id.emptyState).visibility)
     }
 
     @Test
