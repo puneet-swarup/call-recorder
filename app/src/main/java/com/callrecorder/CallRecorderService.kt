@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.telephony.TelephonyManager
 import android.util.Log
 import com.callrecorder.model.CallType
@@ -191,6 +193,7 @@ class CallRecorderService : Service() {
                     peakAmplitude = 0
                     amplitudeSum = 0
                     amplitudeSamples = 0
+                    forceSpeaker(true)
                     startMeter()
                     updateNotification(getString(R.string.notification_recording))
                 }
@@ -208,12 +211,41 @@ class CallRecorderService : Service() {
         if (coordinator.isRecording()) {
             stopMeter()
             coordinator.stopRecording()
+            forceSpeaker(false)
         }
         if (path != null) {
             lastCompletedPath = path
             val copied = copyToChosenFolder(path)
             writeDiagnostics(path, copied)
             maybeAutoShare(path)
+        }
+    }
+
+    /**
+     * Speaker on, so the microphone picks up the other party too. This is the only
+     * way a normal app can capture both voices on Android 10+: the call audio
+     * itself is not available without a system permission.
+     */
+    private fun forceSpeaker(on: Boolean) {
+        if (!settings.isForceSpeaker()) return
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (on) {
+                    val speaker = audio.availableCommunicationDevices.firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    }
+                    if (speaker != null) audio.setCommunicationDevice(speaker)
+                } else {
+                    audio.clearCommunicationDevice()
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                audio.isSpeakerphoneOn = on
+            }
+            Log.i(TAG, "speaker " + on)
+        } catch (e: Throwable) {
+            Log.w(TAG, "could not switch the speaker", e)
         }
     }
 

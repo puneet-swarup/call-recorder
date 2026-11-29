@@ -53,6 +53,13 @@ class SettingsRepository(context: Context) {
      * one-time permission grant). Falls back to the microphone automatically when
      * Shizuku is unavailable, so this can stay on by default.
      */
+    /** Route the call to the speaker so the microphone hears both parties. */
+    fun isForceSpeaker(): Boolean = prefs.getBoolean(KEY_FORCE_SPEAKER, true)
+
+    fun setForceSpeaker(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FORCE_SPEAKER, enabled).apply()
+    }
+
     fun isShizukuEnabled(): Boolean = prefs.getBoolean(KEY_USE_SHIZUKU, true)
 
     fun setShizukuEnabled(enabled: Boolean) {
@@ -73,5 +80,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_AUTO_SHARE = "auto_share"
         private const val KEY_MINIMISE = "minimise"
         private const val KEY_USE_SHIZUKU = "use_shizuku"
+        private const val KEY_FORCE_SPEAKER = "force_speaker"
     }
 }

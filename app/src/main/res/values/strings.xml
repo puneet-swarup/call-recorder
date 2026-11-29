@@ -67,6 +67,9 @@
     <string name="shizuku_off">Both-sides recording off: using the microphone.</string>
     <string name="shizuku_unavailable">Shizuku is not installed or not running, so only the microphone is used.</string>
     <string name="shizuku_ready">Both-sides recording on: Shizuku is available.</string>
+    <string name="menu_speaker">Speaker while recording (both sides)</string>
+    <string name="speaker_on">Speaker will be switched on during calls, so the microphone hears both parties.</string>
+    <string name="speaker_off">Speaker left alone; only your side will be recorded.</string>
     <string name="menu_diagnostics">Copy diagnostics</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_share_all">Share all</string>

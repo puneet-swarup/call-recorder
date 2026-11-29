@@ -128,7 +128,8 @@ class MainActivity : AppCompatActivity() {
         menu.add(0, MENU_TEST, 2, R.string.menu_test)
         menu.add(0, MENU_SHARE, 3, R.string.menu_share_all)
         menu.add(0, MENU_UPDATE, 4, R.string.menu_check_updates)
-        menu.add(0, MENU_DIAGNOSTICS, 5, R.string.menu_diagnostics)
+        menu.add(0, MENU_SPEAKER, 5, R.string.menu_speaker)
+        menu.add(0, MENU_DIAGNOSTICS, 6, R.string.menu_diagnostics)
         menu.add(0, MENU_SETTINGS, 6, R.string.menu_settings)
         return true
     }
@@ -160,6 +161,12 @@ class MainActivity : AppCompatActivity() {
         }
         MENU_SHARE -> { shareAll(); true }
         MENU_UPDATE -> { checkForUpdates(); true }
+        MENU_SPEAKER -> {
+            val now = !settings.isForceSpeaker()
+            settings.setForceSpeaker(now)
+            showStatus(getString(if (now) R.string.speaker_on else R.string.speaker_off))
+            true
+        }
         MENU_DIAGNOSTICS -> {
             val report = Diagnostics.report(this)
             val clipboard = getSystemService(android.content.ClipboardManager::class.java)
@@ -795,6 +802,7 @@ class MainActivity : AppCompatActivity() {
         private const val MENU_TEST = 6
         private const val MENU_SHARE = 3
         private const val MENU_UPDATE = 4
+        private const val MENU_SPEAKER = 8
         private const val MENU_DIAGNOSTICS = 7
         private const val MENU_SETTINGS = 5
     }
